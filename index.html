@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <title>Для моей любимой 💖</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { color-scheme: light dark; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; min-height:100vh; background:linear-gradient(135deg,#ffe1ec,#e3f2ff); display:grid; place-items:center; overflow:hidden; }
+    .hearts { position:fixed; inset:0; pointer-events:none; overflow:hidden; }
+    .hearts span {
+      position:absolute; bottom:-60px; color:#ff6aa3; opacity:.25;
+      font-size:18px; animation: floatUp linear infinite;
+      text-shadow: 0 0 6px rgba(255,106,163,.25);
+    }
+    @keyframes floatUp {
+      from { transform: translateY(0) translateX(0) rotate(0deg); opacity:.0; }
+      10% { opacity:.25; }
+      to { transform: translateY(-110vh) translateX(var(--drift)) rotate(20deg); opacity:0; }
+    }
+    .card { position:relative; background:#fff; padding:20px; border-radius:16px; box-shadow:0 10px 30px rgba(0,0,0,.12); width:min(92vw,460px); text-align:center; z-index:1; }
+    h1 { margin:0 0 8px; font-size:22px; }
+    p { margin:0 0 16px; color:#666; }
+    #img { width:100%; max-height:380px; object-fit:cover; border-radius:12px; background:#f5f5f7; }
+    #caption { margin-top:10px; font-size:14px; color:#555; min-height:1.4em; }
+    .row { display:flex; gap:10px; justify-content:center; margin-top:14px; flex-wrap:wrap; }
+    button { padding:12px 16px; border:0; border-radius:10px; font-weight:600; background:#ff69b4; color:#fff; cursor:pointer; transition:transform .05s ease, filter .2s; }
+    button.secondary { background:#7c4dff; }
+    button:active { transform:scale(.98); }
+    button:disabled { filter:grayscale(.2); opacity:.8; cursor:default; }
+    .hint { margin-top:10px; font-size:12px; color:#888; }
+  </style>
+</head>
+<body>
+  <div class="hearts" id="hearts"></div>
+
+  <div class="card">
+    <h1>Нажми и лови котёнка 🐾</h1>
+    <p>Каждый раз — новый!</p>
+    <img id="img" alt="милый котёнок" />
+    <div id="caption"></div>
+    <div class="row">
+      <button id="btn">Показать котёнка</button>
+      <button id="save" class="secondary">Сохранить котёнка</button>
+    </div>
+    <div class="hint">Источник: TheCatAPI</div>
+  </div>
+
+  <script>
+    const API_KEY = '';
+    const SEEN_MAX = 30;
+    const seen = new Set();
+
+    const compliments = [
+      'Ты самая чудесная! ✨',
+      'Твоя улыбка — моё солнце ☀️',
+      'Ты делаешь мир теплее 💛',
+      'С тобой уютно, как с этим котёнком 🐾',
+      'Ты — волшебство рядом ✨',
+      'Ты прекрасна каждый день 🌸',
+      'Люблю тебя больше всех котиков 😽',
+      'Ты — моё сердечко ❤',
+      'Ты делаешь меня счастливым 💖',
+      'Ты — лучший человек на свете 💫'
+    ];
+    let lastCompliment = -1;
+
+    const img = document.getElementById('img');
+    const btn = document.getElementById('btn');
+    const saveBtn = document.getElementById('save');
+    const caption = document.getElementById('caption');
+
+    // Звук "мяу" (короткий, тихий)
+    const meow = new Audio('https://cdn.pixabay.com/download/audio/2021/08/04/audio_3bbf0d3c2a.mp3?filename=cat-meow-14536.mp3');
+    meow.volume = 0.35;
+
+    // Фоновые сердечки
+    (function heartsBackground() {
+      const wrap = document.getElementById('hearts');
+      const COUNT = 16;
+      for (let i = 0; i < COUNT; i++) {
+        const s = document.createElement('span');
+        s.textContent = '❤';
+        const size = 14 + Math.random() * 18;
+        s.style.fontSize = size + 'px';
+        s.style.left = Math.random() * 100 + 'vw';
+        s.style.setProperty('--drift', (Math.random() * 80 - 40) + 'px');
+        s.style.animationDuration = (12 + Math.random() * 10) + 's';
+        s.style.animationDelay = (Math.random() * 8) + 's';
+        wrap.appendChild(s);
+      }
+      setInterval(() => {
+        const s = document.createElement('span');
+        s.textContent = '❤';
+        s.style.fontSize = (14 + Math.random() * 18) + 'px';
+        s.style.left = Math.random() * 100 + 'vw';
+        s.style.setProperty('--drift', (Math.random() * 80 - 40) + 'px');
+        s.style.animationDuration = (12 + Math.random() * 10) + 's';
+        wrap.appendChild(s);
+        setTimeout(() => s.remove(), 25000);
+      }, 1200);
+    })();
+
+    function randomCompliment() {
+      if (compliments.length === 1) return compliments[0];
+      let i;
+      do { i = Math.floor(Math.random() * compliments.length); } while (i === lastCompliment);
+      lastCompliment = i;
+      return compliments[i];
+    }
+
+    async function fetchCat() {
+      const params = new URLSearchParams({
+        size: 'med',
+        mime_types: 'jpg,png,gif',
+        limit: '1',
+        has_breeds: 'false',
+        order: 'RANDOM'
+      });
+      const headers = API_KEY ? { 'x-api-key': API_KEY } : {};
+      for (let i = 0; i < 4; i++) {
+        const res = await fetch(`https://api.thecatapi.com/v1/images/search?${params}`, { cache: 'no-store', headers });
+        if (!res.ok) throw new Error('Network');
+        const data = await res.json();
+        const item = data?.[0];
+        if (item?.url && !seen.has(item.id)) {
+          seen.add(item.id);
+          if (seen.size > SEEN_MAX) { const first = seen.values().next().value; seen.delete(first); }
+          return item.url;
+        }
+      }
+      const fallback = await fetch(`https://api.thecatapi.com/v1/images/search?${params}`, { cache: 'no-store', headers }).then(r => r.json());
+      return fallback?.[0]?.url;
+    }
+
+    async function loadKitten() {
+      btn.disabled = true;
+      saveBtn.disabled = true;
+      const prevText = btn.textContent;
+      btn.textContent = 'Ищу котёнка...';
+      try {
+        const url = await fetchCat();
+        if (!url) throw new Error('No URL');
+        await new Promise((resolve, reject) => {
+          const t = new Image();
+          t.onload = resolve;
+          t.onerror = reject;
+          t.src = url;
+        });
+        img.src = url;
+        caption.textContent = randomCompliment();
+      } catch {
+        img.src = 'https://placekitten.com/600/400';
+        caption.textContent = randomCompliment();
+      } finally {
+        btn.disabled = false;
+        saveBtn.disabled = false;
+        btn.textContent = prevText === 'Показать котёнка' ? 'Ещё котёнка!' : prevText;
+      }
+    }
+
+    async function saveCurrent() {
+      if (!img.src) return;
+      saveBtn.disabled = true;
+      const prev = saveBtn.textContent;
+      saveBtn.textContent = 'Сохраняю...';
+      try {
+        const resp = await fetch(img.src, { mode: 'cors', cache: 'no-store' });
+        const blob = await resp.blob();
+        const url = URL.createObjectURL(blob);
+        const ext = blob.type.split('/')[1] || 'jpg';
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `kitten_${Date.now()}.${ext}`;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 4000);
+      } catch {
+        window.open(img.src, '_blank');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = prev;
+      }
+    }
+
+    // Первый котёнок сразу
+    (async () => { caption.textContent = randomCompliment(); await loadKitten(); })();
+
+    // Кнопки
+    btn.addEventListener('click', async () => {
+      try { meow.currentTime = 0; await meow.play(); } catch {}
+      loadKitten();
+    });
+    saveBtn.addEventListener('click', saveCurrent);
+  </script>
+</body>
+</html>
